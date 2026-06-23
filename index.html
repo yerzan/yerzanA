@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>Zadania ASM</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 30px auto;
+            padding: 20px;
+            background-color: #f4f4f4;
+            color: #333;
+        }
+
+    h1 {
+        text-align: center;
+        color: #222;
+    }
+
+    h2 {
+        color: #0056b3;
+        border-bottom: 2px solid #0056b3;
+        padding-bottom: 5px;
+    }
+
+    .zadanie {
+        background: #ffffff;
+        padding: 20px;
+        margin-bottom: 25px;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+
+    pre {
+        background-color: #272822;
+        color: #f8f8f2;
+        padding: 15px;
+        border-radius: 6px;
+        overflow-x: auto;
+        font-size: 14px;
+    }
+
+    code {
+        font-family: Consolas, monospace;
+    }
+
+    p {
+        text-align: justify;
+    }
+</style>
+```
+
+</head>
+<body>
+
+<h1>Zadania z Asemblera G2</h1>
+
+<div class="zadanie">
+    <h2>Zadanie 1 – k2m.asm</h2>
+    <p>Program konwertujący kilometry na mile według podanego wzoru.</p>
+
+<pre><code>
+         [bits 32]
+
+;        esp -> [ret]  ; ret - adres powrotu do asmloader
+
+km       equ 55
+
+         push km  ; km -> stack
+
+;        esp -> [km][ret]
+
+         call getaddr  ; push on the stack the run-time address of format and jump to getaddr
+format:
+         db "km = %d", 0xA, 0
+getaddr:
+
+;        esp -> [format][km][ret]
+
+         call [ebx+3*4]  ; printf(format, km);
+         add esp, 2*4      ; esp = esp + 8
+
+;        esp -> [ret]
+
+         mov eax, km  ; eax = km
+
+         mov ecx, 621  ; ecx = 621
+         mul ecx       ; edx:eax = eax*ecx
+         
+         add eax, 500  ; eax = eax + 500
+         
+         mov ecx, 1000  ; ecx = 1000
+         div ecx        ; eax = edx:eax / ecx  ; iloraz
+                        ; edx = edx:eax % ecx  ; reszta
+
+         push eax  ; eax -> stack
+         
+;        esp -> [eax][ret]
+
+         call getaddr2  ; push on the stack the run-time address of format2 and jump to getaddr2
+format2:
+         db "mi = %d", 0xA, 0
+getaddr2:
+
+         ;        esp -> [format2][eax][ret]
+
+         call [ebx+3*4]  ; printf(format2, eax);
+         add esp, 2*4      ; esp = esp + 8
+
+         push 0          ; esp -> [00 00 00 00][ret]
+         call [ebx+0*4]  ; exit(0);
+
+; asmloader API
+</code></pre>
+
+</div>
+
+<div class="zadanie">
+    <h2>Zadanie 2 – iloczyn.asm</h2>
+    <p>Program obliczający iloczyn n początkowych dodatnich liczb parzystych przy pomocy pętli.</p>
+
+<pre><code>
+         [bits 32]
+
+;        esp -> [ret]  ; ret - adres powrotu do asmloader
+
+n        equ 4
+
+         mov eax, 1  ; eax = 1
+         mov ecx, n  ; ecx = n
+         
+         cmp ecx, 0   ; ecx - 0           ; OF SF ZF AF PF CF affected
+         je end_loop  ; jump if equal     ; jump if ecx == 0 ; jump if ZF = 1
+         
+         mov ebp, ebx  ; ebp = ebx
+         mov ebx, 2    ; ebx = 2
+         
+calc_loop:
+         mul ebx     ; edx:eax = eax*ecx
+         add ebx, 2  ; ebx = ebx + 2
+
+         loop calc_loop  ; ecx--             ; OF SF ZF AF PF affected
+                         ; jump if not zero  ; jump if ZF = 0
+end_loop:
+         push eax  ; eax -> stack
+         
+;        esp -> [eax][ret]
+
+         call getaddr  ; push on the stack the run-time address of format and jump to getaddr
+format:
+         db "iloczyn = %d", 0xA, 0
+getaddr:
+
+;        esp -> [format][eax][ret]
+
+         call [ebp+3*4]  ; printf(format, eax);
+         add esp, 2*4      ; esp = esp + 8
+
+;        esp -> [ret]
+
+         push 0          ; esp -> [00 00 00 00][ret]
+         call [ebp+0*4]  ; exit(0);
+
+; asmloader API
+</code></pre>
+
+</div>
+
+<div class="zadanie">
+    <h2>Zadanie 3 – malejacy.asm</h2>
+    <p>Program sprawdzający, czy podane liczby tworzą ciąg malejący.</p>
+
+<pre><code>
+         [bits 32]
+
+;        esp -> [ret]  ; ret - adres powrotu do asmloader
+
+         call getliczby  ; push on the stack the run-time address of liczby and jump to getliczby
+liczby:
+         dd 8, 7, 4, 2, -1
+getliczby:
+          
+dlugosc  equ ($ - liczby) / 4
+
+;        esp -> [addr_liczby][ret]
+
+         mov ebp, ebx  ; ebp = ebx
+
+         pop ebx  ; ebx <- stack
+         
+;        esp -> [ret]
+
+         mov ecx, dlugosc - 1  ; ecx = dlugosc liczby
+         mov esi , 0           ; esi = 0
+         
+         cmp ecx, 0  ; ecx - 0                ; OF SF ZF AF PF CF affected
+         jle skip    ; jump if less or equal  ; jump if SF != OF or ZF = 1
+         
+.loop:
+         mov eax, dword [ebx + esi*4]    ; eax = *(int*)(ebx + esi*4)
+         mov edx, dword [ebx + esi*4+4]  ; edx = *(int*)(ebx + esi*4+4)
+         
+         cmp eax, edx  ; eax - edx  ; OF SF ZF AF PF CF affected
+         jle skip      ; jump if less or equal  ; jump if SF != OF or ZF = 1
+         
+         inc esi     ; esi++
+         loop .loop  ; ecx--             ; OF SF ZF AF PF affected
+                     ; jump if not zero  ; jump if ZF = 0
+
+         call getaddr  ; push on the stack the run-time address of format and jump to getaddr
+format:
+         db "ciag jest malejacy", 0xA, 0
+getaddr:
+
+;        esp -> [format][ret]
+
+         call [ebp+3*4]  ; printf(format);
+         add esp, 4      ; esp = esp + 4
+         jmp finish      ; jump always
+;        esp -> [ret]
+
+skip:
+         call getaddr2  ; push on the stack the run-time address of format2 and jump to getaddr2
+format2:
+         db "ciag nie jest malejacy", 0xA, 0
+getaddr2:
+
+;        esp -> [format][ret]
+
+         call [ebp+3*4]  ; printf(format2);
+         add esp, 4      ; esp = esp + 4
+
+finish:
+;        esp -> [ret]
+
+         push 0          ; esp -> [00 00 00 00][ret]
+         call [ebp+0*4]  ; exit(0);
+
+; asmloader API
+</code></pre>
+
+</div>
+
+<div class="zadanie">
+    <h2>Zadanie 4 – r_iloczyn.asm</h2>
+    <p>Program obliczający rekurencyjnie iloczyn n początkowych dodatnich liczb parzystych.</p>
+
+<pre><code>
+         [bits 32]
+
+;        esp -> [ret]  ; ret - adres powrotu do asmloader
+
+n        equ 4
+
+         mov ebp, ebx  ; ebp = ebx
+
+         mov ecx, n  ; ecx = n
+
+         call iloczyn ; eax = r_iloczyn(ecx)  ; fastcall
+
+         push eax  ; eax -> stack
+         
+;        esp -> [eax][ret]
+
+         call getaddr  ; push on the stack the run-time address of format and jump to getaddr
+format:
+         db "iloczyn = %d", 0xA, 0
+getaddr:
+
+;        esp -> [format][eax][ret]
+
+         call [ebp+3*4]  ; printf(format, eax);
+         add esp, 2*4      ; esp = esp + 8
+
+;        esp -> [ret]
+
+         push 0          ; esp -> [00 00 00 00][ret]
+         call [ebp+0*4]  ; exit(0);
+         
+;        eax iloczyn(ecx)
+
+iloczyn  cmp ecx, 1  ; ecx - 1         ; OF SF ZF AF PF CF affected
+         jne rec     ; jump if not equal ; jump if ZF = 0
+         mov eax, 2  ; eax = 2
+         ret
+
+rec      push ecx      ; ecx -> stack
+         dec ecx       ; ecx--
+         call iloczyn  ; eax iloczyn(ecx) = iloczyn(n-1)
+riloczyn pop ecx       ; ecx <- stack
+         mov ebx, ecx  ; ebx = ecx
+         shl ebx, 1    ; ebx = ebx << 1
+         mul ebx       ; edx:eax = eax*ebx
+         ret
+
+
+; asmloader API
+</code></pre>
+
+<h1>Zadania z Asemblera G1</h1>
+
+<div class="zadanie">
+    <h2>Zadanie 1 – m2k.asm</h2>
+    <p>Program konwertujący mile na kilometry według podanego wzoru.</p>
+
+<pre><code>
+        [bits 32]
+
+mi       equ 14          ; Przykładowe 14 mil
+
+         mov ebp, ebx    ; Zapisujemy wskaźnik API
+
+         ; --- OBLICZENIA ---
+         mov eax, mi     ; eax = 14
+         mov ebx, 1609
+         mul ebx         ; edx:eax = eax * 1609
+         
+         add eax, 500    ; dodajemy 500
+         adc edx, 0      ; dodajemy przeniesienie (dla bezpieczeństwa)
+         
+         mov ebx, 1000
+         div ebx         ; dzielimy przez 1000. Wynik (kilometry) ląduje w EAX.
+
+         ; --- WYPISANIE ---
+         push eax        ; wynik (km) -> stos
+         push mi         ; stała (mi) -> stos
+
+         call getaddr
+format:
+         db "mi = %d", 0xA, "km = %d", 0xA, 0
+getaddr:
+
+         call [ebp+3*4]  ; printf
+         add esp, 2*4    ; czyszczenie 2 argumentów
+
+         push 0
+         call [ebp+0*4]  ; exit(0)
+</code></pre>
+
+</div>
+
+<div class="zadanie">
+    <h2>Zadanie 2 – iloczyn.asm</h2>
+    <p>Napisz program iloczyn.asm obliczający iloczyn n początkowych dodatnich liczb nieparzystych dodatnich przy pomocy petli. Liczbe n podajemy jako stala a iloczyn ma byc wypisany na konsoli.</p>
+
+<pre><code>
+        [bits 32]
+
+n        equ 4           ; Liczymy dla n=4 (czyli 1 * 3 * 5 * 7)
+
+         mov ebp, ebx    ; Wskaźnik API
+         
+         mov eax, 1      ; Akumulator wyniku (zaczynamy od 1)
+         mov ecx, n      ; Licznik pętli
+         
+         cmp ecx, 0      
+         je end_loop     ; Jeśli n=0, omijamy pętlę
+         
+         mov ebx, 1      ; Nasza pierwsza liczba nieparzysta
+         
+calc_loop:
+         mul ebx         ; EAX = EAX * EBX
+         add ebx, 2      ; Przechodzimy do następnej liczby nieparzystej (+2)
+         loop calc_loop
+         
+end_loop:
+         push eax        ; Wynik na stos
+         
+         call getaddr
+format:
+         db "iloczyn = %d", 0xA, 0
+getaddr:
+
+         call [ebp+3*4]  ; printf
+         add esp, 4
+         
+         push 0
+         call [ebp+0*4]  ; exit(0)
+</code></pre>
+
+</div>
+
+<div class="zadanie">
+    <h2>Zadanie 3 – rosnocy.asm</h2>
+    <p>W programi rosnocy.asm w sekcji kodu umiesc dowolne liczby calkowite typu int oraz sprawdz, czy tworza ciag rosnacy.</p>
+
+<pre><code>
+        [bits 32]
+
+         ; --- POBRANIE ADRESU (Sztuczka kolegi) ---
+         call getliczby
+liczby:
+         dd 1, 3, 5, 8, 12   ; Nasza tablica
+getliczby:
+dlugosc  equ ($ - liczby) / 4
+
+         mov ebp, ebx        ; Wskaźnik API
+         pop ebx             ; EBX = adres tablicy 'liczby' (zdjęty ze stosu)
+
+         mov ecx, dlugosc - 1
+         mov esi, 0
+         
+         cmp ecx, 0
+         jle success         ; Jeśli 1 element lub brak, z definicji jest rosnący
+         
+.loop:
+         mov eax, dword [ebx + esi*4]    ; a[i]
+         mov edx, dword [ebx + esi*4+4]  ; a[i+1]
+         
+         cmp eax, edx
+         jge skip            ; JUMP IF GREATER OR EQUAL (jeśli >= to ciąg psuje się)
+         
+         inc esi
+         loop .loop
+
+success:
+         call getaddr
+format:
+         db "ciag jest rosnacy", 0xA, 0
+getaddr:
+
+         call [ebp+3*4]  ; printf
+         add esp, 4
+         jmp finish
+
+skip:
+         call getaddr2
+format2:
+         db "ciag nie jest rosnacy", 0xA, 0
+getaddr2:
+
+         call [ebp+3*4]  ; printf
+         add esp, 4
+
+finish:
+         push 0
+         call [ebp+0*4]  ; exit(0)
+</code></pre>
+
+</div>
+
+<div class="zadanie">
+    <h2>Zadanie 4 – r_iloczyn.asm</h2>
+    <p>Program obliczający rekurencyjnie iloczyn n początkowych dodatnich liczb nieparzystych dodatnich. Liczbe n podajemy jako stala, a iloczyn ma byv wypisany na konsoli.</p>
+
+<pre><code>
+        [bits 32]
+
+n        equ 4           ; Szukamy wyniku dla n=4
+
+         jmp start       ; Omijamy kod funkcji
+
+; ==========================================
+; FUNKCJA REKURENCYJNA
+; Wejście: ECX = n
+; Wyjście: EAX = wynik
+; ==========================================
+oblicz_rek:
+         cmp ecx, 1      ; Warunek stopu
+         jle bazowy
+         
+         push ecx        ; Zapisujemy n
+         dec ecx         ; n = n - 1
+         call oblicz_rek ; Wywołanie dla n-1 (wynik ląduje w EAX)
+         pop ecx         ; Odtwarzamy n do ECX
+         
+         ; Liczymy (2*n - 1)
+         mov ebx, ecx
+         add ebx, ebx    ; ebx = 2n
+         dec ebx         ; ebx = 2n - 1
+         
+         mul ebx         ; Mnożymy: eax = eax * (2n - 1)
+         ret
+
+bazowy:
+         mov eax, 1      ; Dla n=1 wynik wynosi 1
+         ret
+
+; ==========================================
+; GŁÓWNY PROGRAM
+; ==========================================
+start:
+         mov ebp, ebx    ; Wskaźnik API
+         
+         mov ecx, n      
+         call oblicz_rek ; Start rekurencji
+         
+         push eax        ; Wynik -> stos
+         
+         call getaddr
+format:
+         db "Iloczyn (rek) = %d", 0xA, 0
+getaddr:
+
+         call [ebp+3*4]  ; printf
+         add esp, 4
+         
+         push 0
+         call [ebp+0*4]  ; exit(0)
+</code></pre>
+
+</div>
+
+</body>
+</html>
